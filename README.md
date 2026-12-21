@@ -90,4 +90,4 @@ offers `docket/` in the repo or another folder. docket adds no code to your repo
 
 ## Status
 
-0.6.18, early development. No warranty: use docket only where you can verify the result.
+0.6.19, early development. No warranty: use docket only where you can verify the result.
