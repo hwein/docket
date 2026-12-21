@@ -90,6 +90,8 @@ const COLOR: Record<string, Color> = {
   superseded: 'inactive',
 }
 const LOG_ROWS = 100
+// A row names at most this many predecessors: sixteen of them pushed the title out of its row (2026-12-21).
+const WAITS_SHOWN = 6
 // The button beside a concept's heading that opens the concept.
 const OPEN_GLYPH = '›'
 const LEAD_HEADING = /^\s*#\s[^\n]*\n+/
@@ -215,15 +217,19 @@ const progress = (t: Words, run: Run): string => {
 /**
  * What holds a spec or stands out about it, as the row's dim note. A predecessor is named by its position in the
  * list, which the row in front of it shows: its title six times over made the rows unreadable (2026-11-10). One
- * without a position is named by its title.
+ * without a position is named by its title. The last ones lead, since they are what holds the spec longest, and “…”
+ * stands for those past WAITS_SHOWN; the open spec names them all.
  */
 const marks = (t: Words, data: Overview, spec: Spec, rank: ReadonlyMap<string, number>): string => {
   const found: string[] = []
 
   if (spec.waits_for.length > 0) {
-    const before = spec.waits_for.map(id => (rank.has(id) ? `#${rank.get(id)}` : titleOf(data, id)))
+    const before = [...spec.waits_for]
+      .sort((a, b) => (rank.get(b) ?? 0) - (rank.get(a) ?? 0))
+      .map(id => (rank.has(id) ? `#${rank.get(id)}` : titleOf(data, id)))
+    const more = before.length > WAITS_SHOWN ? ' …' : ''
 
-    found.push(`${t.waitsFor} ${before.join(', ')}`)
+    found.push(`${t.waitsFor} ${before.slice(0, WAITS_SHOWN).join(', ')}${more}`)
   }
 
   if (isOpen(spec) && spec.preconditions?.met === false) {

@@ -127,7 +127,8 @@ entry names, itself or a folder at or below their concept folder, leaving out do
 `/`, sorted; `[]` without `concept_roots`), and the register shows their count in one dim line that points to
 `/docket:concept`, which takes them in. An open spec in a dependency (it waits for an open spec through `follows:`
 or `after:`, or one waits for it) shows a number, the predecessor the smaller one; a spec nothing ties shows none,
-and the pane states no order for it. The finished specs (done, superseded) of every concept stand below the groups
+and the pane states no order for it. Its row names the predecessors it waits for by number, the largest first and at
+most six, with `…` for the others; the opened spec names them all. The finished specs (done, superseded) of every concept stand below the groups
 in one table: state glyph, title, note, the concept where the project has concepts, the day closed in the person's
 own time, docket. A column's head orders by it and a second press turns the order round, the field searches the
 titles on Enter, and the table draws at most sixty rows, the search reaching the others. The state glyph is a text of its own beside the title's button: the desktop app draws a button as its

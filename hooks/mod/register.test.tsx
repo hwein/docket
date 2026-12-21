@@ -404,6 +404,47 @@ test('the numbers are explained where a dependency is, and ten of them stay in o
   await ui.unmount()
 })
 
+test('a row names its last six predecessors, the largest number first, and the opened spec names them all', async ($, on) => {
+  const step = (i: number, waits_for: string[]) => spec(`s-0000000${i}`, `Step ${i}`, 'draft', { order: i, waits_for })
+  const ids = (...numbers: number[]) => numbers.map(i => `s-0000000${i}`)
+  const { clock } = world(on, () =>
+    overview({
+      concepts: [],
+      specs: [
+        ...[1, 2, 3, 4, 5, 6].map(i => step(i, [])),
+        // Two, six and seven predecessors, in the order the specs name them.
+        step(7, ids(1, 2)),
+        step(8, ids(3, 1, 6, 2, 5, 4)),
+        step(9, ids(3, 1, 7, 6, 2, 5, 4)),
+      ],
+    }),
+  )
+
+  await start($, clock)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const notes = (await ui.findAll({ type: 'Text', text: /^Waits for #/ })).map(found => found.text)
+
+    expect(notes).toEqual([
+      'Waits for #2, #1',
+      'Waits for #6, #5, #4, #3, #2, #1',
+      'Waits for #7, #6, #5, #4, #3, #2 …',
+    ])
+    await ui.unmount()
+  }
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+
+  await ui.press({ key: 'spec-s-00000009' })
+  await ui.unmount()
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(
+    await ui.find({ type: 'Text', text: /^Step 3, Step 1, Step 7, Step 6, Step 2, Step 5, Step 4$/ }),
+  ).toBeDefined()
+  await ui.unmount()
+})
+
 test('documents in the concept folders that no concept links are counted in one dim line', async ($, on) => {
   let unregistered: string[] | undefined = ['docs/rfcs/0007-sync.md']
   let language = 'en'
