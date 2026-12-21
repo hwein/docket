@@ -264,6 +264,10 @@ SAY = {
                          "ersten offenen Punkt wieder auf."),
         "run_stopped_item": "{spec} ({n} offen)",
         "last_log": "Letzte LOG-Zeile: {line}",
+        "ladder_copied": ("DOCKET.md enthält keine Kopie der Modell-Leiter von docket mehr: Die Zeile `model_ladder` ist "
+                          "jetzt `complex_themes: {themes}`, und es gilt die Leiter, die docket mitbringt."),
+        "ladder_versions": ("Die Zeile `model_ladder` in DOCKET.md nennt jetzt Modellfamilien statt Versionen "
+                            "({changes}); Claude Code startet die aktuelle Version der Familie."),
         "judge_removed": ("Der Judge-Eintrag aus docket 0.5 ist aus {files} entfernt; der entfernte Eintrag steht in "
                           "{record}."),
         "delivered": "geliefert",
@@ -357,6 +361,10 @@ SAY = {
                          "open point."),
         "run_stopped_item": "{spec} ({n} open)",
         "last_log": "Last LOG line: {line}",
+        "ladder_copied": ("DOCKET.md no longer holds a copy of docket's model ladder: the row `model_ladder` is now "
+                          "`complex_themes: {themes}`, and the ladder docket ships applies."),
+        "ladder_versions": ("The row `model_ladder` in DOCKET.md now names model families instead of versions "
+                            "({changes}); Claude Code starts the family's current version."),
         "judge_removed": "The judge entry of docket 0.5 was removed from {files}; the removed entry is in {record}.",
         "delivered": "delivered",
         "blocked": "stopped",
@@ -1845,6 +1853,74 @@ def commit_records(paths):
     except (OSError, subprocess.SubprocessError):
         return push
     return "" if pushed.returncode == 0 else push
+
+
+# --- the model ladder ---------------------------------------------------------------
+# docket's ladder stands in skills/implement/SKILL.md. Until 0.6.19 /docket:init copied it into every DOCKET.md, where
+# no update reached it: the copies kept the models, the rounds and the versions of the day they were written.
+
+def ladder_pattern(text):
+    """A ladder as a template of docket wrote it: each family also as a full model id."""
+    text = re.sub(r"\b(haiku|sonnet|opus|fable)\b", r"(?:claude-)?\1(?:-\\d+)*", text)
+    return re.compile(text.replace(" · ", r"\s*·\s*"), re.IGNORECASE)
+
+
+COPIED_LADDERS = tuple(ladder_pattern(text) for text in (
+    # 0.6.2 to 0.6.19; the themes are the project's own words
+    r"fixer(?: \(small exact changes\))?: haiku · implementer round 1: sonnet"
+    r"(?:; complex from round 1 with opus:(?P<themes>.*?))? · round 2: opus · round 3: [^·]*orchestrat[^·]*",
+    # 0.6.0
+    r"implementer round 1: sonnet · round 2: opus · round 3: fable · fixer(?: \(small exact changes\))?: haiku",
+    # 0.5.0
+    r"fixer: haiku · implementer simple: haiku · standard: sonnet · complex: opus(?: \([^)]*\))? · refiners: sonnet"
+    r" · reviewers: [^·]* · conceptor: opus · diagnoser: opus",
+    # 0.1.0
+    r"fixer: haiku · implementer round 1: sonnet · round 2\+: opus · refiners: sonnet"))
+MODEL_ID = re.compile(r"\bclaude-(haiku|sonnet|opus|fable)(?:-\d+)+(?:\[\w+\])?", re.IGNORECASE)
+LADDER_ROW = re.compile(r"^(?P<open>[ \t]*\|?[ \t]*)model_ladder(?P<gap>[ \t]*\|[ \t]*)"
+                        r"(?P<value>(?:\\.|[^|\\\r\n])*?)(?P<rest>[ \t]*(?:\|[^\r\n]*)?)(?=\r?\n|\r?\Z)",
+                        re.IGNORECASE | re.MULTILINE)
+
+
+def settle_ladder(paths, session_id, state):
+    """Takes docket's own ladder out of DOCKET.md, at a docket command while no session has a run at work: a session
+    started before the update reads the row again at its next spec and knows no other ladder. A row `model_ladder` that is a
+    copy of a template becomes `complex_themes` with the project's themes and its source cell; a row that says
+    something else is the project's decision and stays, only a full model id in it becomes its family, because a run
+    can pass no version. Nothing else in the file changes. Returns the state line, once, or ""."""
+    if state.get("mode") in RUN_MODES or any(session_live(paths, s) for s in other_sessions(paths, session_id)):
+        return ""
+    try:
+        with open(paths.config, "rb") as handle:
+            raw = handle.read().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""  # a file that cannot be read exactly is never written back
+    row = LADDER_ROW.search(raw)
+    if not row:
+        return ""
+    value = row.group("value")
+    copy = next(filter(None, (ladder.fullmatch(value.strip("` \t")) for ladder in COPIED_LADDERS)), None)
+    if copy:
+        themes = (copy.groupdict().get("themes") or "").strip("` \t")
+        if not themes or themes.startswith("<"):
+            themes = "none"
+        new = row.group("open") + "complex_themes" + row.group("gap") + themes + row.group("rest")
+        line, note = say(paths, "ladder_copied", themes=themes), "model_ladder -> complex_themes"
+    else:
+        changes = ", ".join(dict.fromkeys(f"{found.group(0)} → {found.group(1).lower()}"
+                                          for found in MODEL_ID.finditer(value)))
+        if not changes:
+            return ""
+        new = (row.group("open") + "model_ladder" + row.group("gap")
+               + MODEL_ID.sub(lambda found: found.group(1).lower(), value) + row.group("rest"))
+        line, note = say(paths, "ladder_versions", changes=changes), f"model_ladder: {changes}"
+    text = raw[:row.start()] + new + raw[row.end():]
+    try:
+        write_atomically(paths.config, text.lstrip("\ufeff"), bom=raw.startswith("\ufeff"))
+    except OSError:
+        return ""
+    log_event(paths, session_id, "", "config", note)
+    return marked(paths, "line", line)
 
 
 # --- metrics (V6) ------------------------------------------------------------------

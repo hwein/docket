@@ -12,16 +12,24 @@ of the series (no argument: the next ready spec; spec ids: these, in order; a co
 ## Role
 You are the orchestrator: you plan, hand out the work, check it yourself and keep the docket. Every change to the
 project goes to an agent: one fresh `implementer` (`docket:implementer`) per spec and round and a `fixer`
-(`docket:fixer`) for an exact list of small changes, each on the model `model_ladder` in DOCKET.md names for it. Pass
-it as `model` when you spawn it, by its family (`haiku`, `sonnet`, `opus`, `fable`): the call takes no other form and
-runs the family's current version, so a full id in the ladder (`claude-sonnet-<version>`) is passed, and named in
-the docket, as its family. Your own model, the one the user started the run on, is the highest: a step the
-ladder puts above it (rising: haiku, sonnet, opus, fable) runs on yours, spawned without `model`, as every `reviewer`
-and `diagnoser` is.
+(`docket:fixer`) for an exact list of small changes. The ladder says on what each one runs:
 
-Pass every implementer its `effort` too: `medium` in round 1, because a spec with done criteria is well-scoped work and
-your check shows what it missed; `high` in round 2 and for the fix of a review finding; `xhigh` in round 3, so that no
-round repeats the one that failed. The other agents carry their level in their own file.
+| Agent | `model` | `effort` |
+|---|---|---|
+| fixer | `haiku` | from its file |
+| implementer, round 1 | `sonnet`; for complex work `opus` | `medium` |
+| implementer, round 2 | `opus` | `high` |
+| implementer, round 3 | none: it runs on yours | `xhigh` |
+
+DOCKET.md holds only what the project decided about it: `complex_themes`, the themes whose specs are complex work, and,
+where the project wants other models, `model_ladder`, which goes before this table for the steps it names. Pass both
+values when you spawn the agent, the model by its family: the call takes no other form and starts the family's current
+version. Your own model, the one the user started the run on, is the highest: a step above it (rising: haiku, sonnet,
+opus, fable) runs on yours, spawned without `model`, as every `reviewer` and `diagnoser` is.
+
+The effort rises because a spec with done criteria is well-scoped work and your check shows what round 1 missed, and so
+that no round repeats the one that failed; the fix of a review finding gets `high`. The agents without a level here
+carry it in their own file.
 
 At most three rounds: after the third without green acceptance the spec ends
 `state: BLOCKED: <the failed command and its output>`, without merge and push; the docket names each round's model,
@@ -115,8 +123,9 @@ stays as registered; a point that cannot meet it becomes `[~]` with its deviatio
 Write and Edit, never through the shell: docket counts the points at these writes.
 
 Then set the start model, the first Evidence line (`start: <model> medium, <reason>`): the ladder's model for round 1, or
-its model for complex work (a ladder without one: its round 2 model) when the spec falls under a theme the ladder
-names as complex or you judge it complex yourself; the reason names the theme or what makes it complex.
+its model for complex work (a `model_ladder` without one: its round 2 model) when the spec falls under a theme
+DOCKET.md names as complex (`complex_themes`, or in its `model_ladder`) or you judge it complex yourself; the reason
+names the theme or what makes it complex.
 
 ## 2. Implement
 Round n: spawn one `implementer` for the spec, briefed after the template below: round 1 on the start model, a later

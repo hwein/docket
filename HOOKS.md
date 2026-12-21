@@ -40,8 +40,13 @@ session, and says why in a state line. A spec whose last precondition check says
 held, and so is every open spec that comes after it: named by id it is the reason no run is marked; a concept,
 `--all` and no argument leave held specs out. The hook runs no precondition; the last verdict written counts. `/docket:stop` in a run records `stop_requested` and LOG `stop-requested`.
 `/docket:status` and `/docket:register` get the series of this session and the interrupted ones. Every typed
-`/docket:` command gets the work dir line; in a project without DOCKET.md, the line that it is not set up. Every
-prompt in a run gets the run line. Every prompt clears the Stop hook's fields `refused` and `halted`.
+`/docket:` command gets the work dir line; in a project without DOCKET.md, the line that it is not set up. While no
+session has a run at work it also settles the model ladder (`settle_ladder`): a row `model_ladder` in DOCKET.md that is a copy of docket's own
+(as a template from 0.1.0 to 0.6.19 wrote it, families or full model ids) becomes `complex_themes` with the project's
+themes and its source cell; any other `model_ladder` is the project's decision and keeps its text, only a full model id
+in it becomes its family. Nothing else in the file changes, LOG `config`, and the line that says so goes to the user
+(`systemMessage`) and to the model, once. Every prompt in a run gets the run line. Every prompt clears the Stop
+hook's fields `refused` and `halted`.
 
 ## PreToolUse
 
@@ -54,8 +59,8 @@ Matcher `Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Skill`, only in a pro
 - A shell command matching `forbidden_commands`: in a run refused, `[docket rule: forbidden_commands]`, which says
   as a fact that the command is on that list and did not run; what the run does next stands in the run's text.
   Outside a run the user is asked (`permissionDecision: ask`, LOG `ask`); one click runs it once.
-- The Skill call `docket:implement`: the second trigger of `mark_run`, a side effect; the call goes on and the run
-  line, or why no run was marked, reaches the model as context.
+- The Skill call `docket:implement`: the second trigger of `settle_ladder` and `mark_run`, a side effect; the call
+  goes on and the run line, or why no run was marked, reaches the model as context.
 
 Each refusal names the key, its value and the path of DOCKET.md. An invalid regex matches nothing.
 

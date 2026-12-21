@@ -83,12 +83,11 @@ diff changes files the project owns.
    and `forbidden_commands` (regexes and globs docket enforces); a pipe inside a regex is written `\|`.
    Question 12 becomes `user_language`: the language of every message to the user in every mode; docket writes its
    own lines (the state lines, the gate) in it.
-   `model_ladder` is one card with its default first: fixer haiku; implementer round 1 sonnet, round 2 opus, round 3
-   the orchestrator's model (the one the user starts a run on; no agent runs above it). A step names the family, not a
-   version: a run can only pass the family and gets its current version, so a full id in an existing ladder
-   (`claude-sonnet-<version>`) is a finding on every re-run, with the family as the recommendation. The themes that need opus
-   from round 1 are a finding where the project names them (with its source), otherwise a card of their own with
-   "none" first. The answer is the row as the template writes it.
+   `complex_themes` are the themes whose specs start on docket's model for complex work: a finding where the project
+   names them (with its source), otherwise one card with "none" first. The model ladder itself is no question and no
+   row, because it stands in docket and moves with its updates, and a copy in DOCKET.md would stay behind. Only where
+   the user wants other models does DOCKET.md get a row `model_ladder` with the steps that differ (`implementer round
+   1: opus`), each by its family (haiku, sonnet, opus, fable), not a version: a run can pass no version.
    The plugin ships the output style `docket:docket` (result first, one question with a recommendation, titles
    instead of ids, one message when the agents are back); name it once as a choice the user makes in `/config`,
    because a style docket set would override the one the user chose. The diff does not set it.

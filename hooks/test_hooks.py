@@ -1029,7 +1029,7 @@ class HookTexts(Project):
     RULE_WORDS = r"(?i)\b(never|must|always|do not|don't|nie|niemals|muss|musst|immer|darfst)\b"
     ORDERS = ("Continue", "Start", "Read", "Send", "Answer", "Write", "Work", "Run", "Beginne", "Lies", "Sende",
               "Arbeite", "Schreibe", "Antworte", "Führe")
-    PROTOCOL = ("PreToolUse", "PostToolUse", "ask")  # values of the hook output's JSON fields, no text
+    PROTOCOL = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "ask")  # values of the hook output's JSON fields, no text
     LETTER = r"[A-Za-zÄÖÜäöüß]"
 
     @staticmethod
@@ -1138,7 +1138,7 @@ class HookTexts(Project):
                 "| Key | Value | Source |\n|---|---|---|\n| push_branch | `feature/.*` | |\n"
                 "| commit_regex | `feat: ` | |\n| forbidden_paths | `secrets/**` | |\n"
                 f"| forbidden_commands | `gh workflow run` | |\n| user_language | `{setting}` | |\n"
-                "| check | `pytest` | |\n", "utf-8")
+                "| check | `pytest` | |\n| model_ladder | implementer round 1: claude-opus-5-5 | |\n", "utf-8")
             texts = [t for answer in self.answers() for t in self.texts(*answer)]
             marks = [t.lstrip()[:15] for t in texts]
             for mark in ("[docket rule: f", "[docket rule: p", "[docket rule: c", "[docket gate] ", "[docket state] "):
@@ -1248,6 +1248,143 @@ class JudgeCleanup(Project):
         import docket_lib
         docket_lib.prune_states(str(folder))
         self.assertTrue((folder / "judge-removed.json").exists())  # prune_states keeps the way back
+
+
+class ModelLadder(Project):
+    """docket's model ladder stands in docket. Until 0.6.19 /docket:init copied it into DOCKET.md, where no update
+    reached it: the next docket command takes the copy out and keeps what the project decided."""
+
+    HEAD = "# DOCKET\n\n| Key | Value | Source |\n|---|---|---|\n| check | `pytest` | ci.yml |\n"
+    TAIL = "| user_language | `English` | |\n\n## Audit\n\n| docs/x.md | opus from round 1 | 0a1b2c3d | model_ladder |\n"
+    THEMES = "payments \\| refunds, the import parser (A · B)"
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.work / "DOCKET.md"
+
+    def write(self, value, source="team, 2026-11-12", bom=False, crlf=False):
+        text = f"{self.HEAD}| model_ladder | {value} | {source} |\n{self.TAIL}"
+        self.config.write_bytes((b"\xef\xbb\xbf" if bom else b"")
+                                + (text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
+        return self.config.read_bytes()
+
+    def row(self):
+        return self.config.read_text("utf-8-sig").splitlines()[5]
+
+    def settle(self, text="/docket:status"):
+        """The line to the user of a docket command; the model gets it too."""
+        code, err, out = self.prompt(text)
+        self.assertEqual((code, err), (0, ""))
+        try:
+            answer = json.loads(out)
+        except ValueError:
+            return ""
+        self.assertEqual(answer["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+        self.assertIn(answer["systemMessage"], answer["hookSpecificOutput"]["additionalContext"])
+        return answer["systemMessage"]
+
+    def test_a_copy_with_model_ids_becomes_the_projects_themes(self):
+        before = self.write("fixer: claude-haiku-5-5 · implementer round 1: claude-sonnet-5-5; complex from round 1 with "
+                            f"claude-opus-5-5: {self.THEMES} · round 2: claude-opus-5-5 · round 3: Modell des "
+                            "Orchestrators", bom=True, crlf=True)
+        line = self.settle()
+        self.assertTrue(line.startswith("[docket] "), line)
+        self.assertIn(f"`complex_themes: {self.THEMES}`", line)
+        self.assertEqual(self.row(), f"| complex_themes | {self.THEMES} | team, 2026-11-12 |")
+        # Every other byte is as it was, the BOM, the line ends and a row that names the key elsewhere included.
+        old, new = before.split(b"\r\n"), self.config.read_bytes().split(b"\r\n")
+        self.assertEqual(old[:5] + old[6:], new[:5] + new[6:])
+        self.assertEqual(list(self.work.glob("*.tmp")), [])
+        self.assertIn("  config ", self.log())
+        # Once: the next command finds nothing and says nothing.
+        after = self.config.read_bytes()
+        self.assertEqual(self.settle(), "")
+        self.assertEqual(self.config.read_bytes(), after)
+
+    def test_every_ladder_a_template_ever_wrote_is_known(self):
+        for value in (
+                "fixer: claude-haiku-5-5 · implementer round 1: claude-sonnet-5-5 · round 2+: claude-opus-5-5 · "
+                "refiners: claude-sonnet-5-5",
+                "fixer: claude-haiku-5-5 · implementer simple: claude-haiku-5-5 · standard: claude-sonnet-5-5 · "
+                "complex: claude-opus-5-5 (a rework round runs one tier higher) · refiners: claude-sonnet-5-5 · "
+                "reviewers: the complex model, the standard model for a spec of simple points · conceptor: "
+                "claude-opus-5-5 · diagnoser: claude-opus-5-5",
+                "implementer round 1: sonnet · round 2: opus · round 3: fable · fixer (small exact changes): haiku",
+                "fixer (small exact changes): haiku · implementer round 1: sonnet; complex from round 1 with opus: none "
+                "· round 2: opus · round 3: the orchestrator's model",
+                "fixer (small exact changes): haiku · implementer round 1: sonnet; complex from round 1 with opus: <the "
+                "themes of this project that need it, or \"none\"> · round 2: opus · round 3: the orchestrator's model"):
+            self.write(value, source="")
+            self.assertIn("complex_themes: none", self.settle(), value)
+            self.assertEqual(self.row(), "| complex_themes | none |  |", value)
+
+    def test_the_projects_own_ladder_stays_and_loses_only_its_versions(self):
+        # Round 1 on opus is no ladder of docket: somebody decided it.
+        self.write("fixer: haiku · implementer round 1: claude-opus-5-5 · round 2: claude-opus-5-5 · round 3: "
+                   "claude-fable-5-1")
+        line = self.settle()
+        self.assertIn("claude-opus-5-5 → opus, claude-fable-5-1 → fable", line)
+        self.assertIn("model_ladder: claude-opus-5-5 → opus, claude-fable-5-1 → fable", self.log())
+        self.assertEqual(self.row(), "| model_ladder | fixer: haiku · implementer round 1: opus · round 2: opus · "
+                                     "round 3: fable | team, 2026-11-12 |")
+        before = self.config.read_bytes()
+        self.assertEqual(self.settle(), "")
+        self.assertEqual(self.config.read_bytes(), before)
+
+    def test_what_holds_no_ladder_of_docket_is_not_touched(self):
+        for text in (self.HEAD + self.TAIL,
+                     f"{self.HEAD}| model_ladder | implementer round 1: opus | team |\n{self.TAIL}",
+                     (HOOKS.parent / "templates" / "DOCKET.md").read_text("utf-8")):
+            self.config.write_text(text, "utf-8", newline="")
+            before = self.config.read_bytes()
+            self.assertEqual(self.settle(), "")
+            self.assertEqual(self.config.read_bytes(), before)
+        latin = f"{self.HEAD}| model_ladder | implementer round 1: claude-opus-5-5 | für uns |\n".encode("cp1252")
+        self.config.write_bytes(latin)  # not UTF-8: it could not be written back as it was
+        self.assertEqual(self.settle(), "")
+        self.assertEqual(self.config.read_bytes(), latin)
+
+    def test_only_a_docket_command_outside_a_run_settles_it(self):
+        before = self.write("fixer: haiku · implementer round 1: sonnet · round 2: opus · round 3: the orchestrator's "
+                            "model")
+        self.assertEqual(self.prompt("hello"), (0, "", ""))
+        run_hook("session_start.py", {"session_id": SID, "cwd": self.p, "source": "startup"}, self.p)
+        self.assertEqual(self.config.read_bytes(), before)
+        self.set_state(mode="sealed", spec=SPEC)
+        self.assertEqual(self.settle(), "")
+        self.assertEqual(self.config.read_bytes(), before)
+        # Nor while another session has a run at work; a dead one does not hold it.
+        self.set_state()
+        other = self.root / ".claude" / "docket" / "state-other-session.json"
+        other.write_text(json.dumps({"version": 2, "mode": "sealed", "spec": SPEC}), "utf-8")
+        self.assertEqual(self.settle(), "")
+        self.assertEqual(self.config.read_bytes(), before)
+        os.utime(other, (time.time() - 2 * 3600,) * 2)
+        self.assertIn("complex_themes: none", self.settle())
+
+    def test_a_run_starts_on_the_settled_file_typed_or_by_the_skill(self):
+        ladder = "fixer: haiku · implementer round 1: sonnet · round 2: opus · round 3: the orchestrator's model"
+        self.write(ladder)
+        self.assertIn("complex_themes", self.settle(f"/docket:implement {SPEC}"))
+        self.assertEqual(self.state()["mode"], "sealed")
+        self.assertEqual(self.row(), "| complex_themes | none | team, 2026-11-12 |")
+        self.set_state()
+        shutil.rmtree(self.work / "locks", ignore_errors=True)
+        self.spec.write_text(f"---\nid: {SPEC}\nstate: ready\n---\n# Login\n", "utf-8")
+        self.write(ladder)
+        code, err, out = self.tool("Skill", skill="docket:implement", args=SPEC)
+        self.assertEqual((code, err), (0, ""))
+        answer = json.loads(out)
+        self.assertIn("complex_themes", answer["systemMessage"])
+        self.assertIn("Spec 1 of 1 is running", answer["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("systemMessage", json.loads(self.tool("Skill", skill="docket:implement", args=SPEC)[2]))
+
+    def test_docket_itself_holds_the_ladder_and_the_template_no_copy(self):
+        self.assertNotIn("model_ladder", (HOOKS.parent / "templates" / "DOCKET.md").read_text("utf-8"))
+        skill = (HOOKS.parent / "skills" / "implement" / "SKILL.md").read_text("utf-8")
+        for row in ("| fixer | `haiku` |", "| implementer, round 1 | `sonnet`; for complex work `opus` | `medium` |",
+                    "| implementer, round 2 | `opus` | `high` |", "| implementer, round 3 |"):
+            self.assertIn(row, skill)
 
 
 class Series(Project):

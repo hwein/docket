@@ -12,7 +12,7 @@ Framework rules live in the plugin, not here. This file holds only what this pro
 | check | `<first command of the project's check>` `<further commands, as many as the project has>` | <where the project runs them, e.g. the CI workflow> |
 | reference_roots | `<docs/, README.md, ...>` (what IS; specs say what SHOULD) | |
 | concept_roots | `<comma-separated folders, relative to the repo root, where the project keeps its concepts, each optionally followed by its format in parentheses, e.g. "docs/rfcs/ (RFC, template docs/rfcs/0000-template.md)"; empty: new concepts are docket concept files under concepts/<topic>/ in the work dir>` | question 7 |
-| model_ladder | fixer (small exact changes): haiku · implementer round 1: sonnet; complex from round 1 with opus: <the themes of this project that need it, or "none"> · round 2: opus · round 3: the orchestrator's model | |
+| complex_themes | `<comma-separated themes of this project whose specs start on docket's model for complex work, or "none">` | |
 | third_refiner_angle | `<the project-specific angle, e.g. "operator impact", "game feel", "data migration">` | |
 | user_language | `<language of every message to the user, e.g. "Deutsch" or "English"; not the repo's language; docket's own lines follow it>` | question 12 |
 | ci | `<how CI is waited for and read, or "none">` | |

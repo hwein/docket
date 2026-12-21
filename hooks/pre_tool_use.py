@@ -11,7 +11,8 @@ Every refusal and the dialog's text begin with `[docket rule: <key>]` and name t
 
 The model's Skill call `docket:implement` is the second trigger of the run mark (docket_lib.mark_run, the first is the
 typed command in user_prompt): a side effect, never a refusal. The call goes on (exit 0), and the state line, the run
-line or why no run was marked, goes to the model as additionalContext.
+line or why no run was marked, goes to the model as additionalContext. Before it, as at a typed command, a copy of
+docket's model ladder leaves DOCKET.md (docket_lib.settle_ladder), and the user gets that line too.
 """
 import json
 import os
@@ -21,7 +22,7 @@ import sys
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from docket_lib import (RUN_MODES, Paths, absolute, config_values, load_state, log_event, mark_run, read_input, refuse,
-                        say, under)
+                        say, settle_ladder, under)
 
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 SHELL_TOOLS = {"Bash", "PowerShell"}
@@ -43,9 +44,14 @@ def main():
     if tool == "Skill":
         if tool_input.get("skill") != "docket:implement":
             return 0
-        args = tool_input.get("args")
-        _, line = mark_run(paths, hook_input.get("session_id"), args if isinstance(args, str) else "")
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": line}}))
+        args, session_id = tool_input.get("args"), hook_input.get("session_id")
+        settled = settle_ladder(paths, session_id, load_state(paths, session_id))
+        _, line = mark_run(paths, session_id, args if isinstance(args, str) else "")
+        answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                         "additionalContext": "\n".join(filter(None, (settled, line)))}}
+        if settled:
+            answer["systemMessage"] = settled
+        print(json.dumps(answer))
         return 0
 
     config = config_values(paths)

@@ -7,11 +7,14 @@ Says, as state lines, what the prompt set off, and nothing else:
 - `/docket:stop` in a run records the stop request; the Stop hook ends the series after the spec at work.
 - `/docket:status` and `/docket:register` name the series of this session and interrupted ones.
 - every typed `/docket:` command in a project with DOCKET.md gets the line with the work dir, DOCKET.md and
-  user_language; in a project without DOCKET.md, the line that it is not set up.
+  user_language; in a project without DOCKET.md, the line that it is not set up. While no session has a run
+  at work it also takes a copy of docket's model ladder out of DOCKET.md (docket_lib.settle_ladder); that line goes to
+  the user as well.
 - every prompt in a session with the run mark gets the run line: spec i of n, its docket, its points.
 Without a command and without the run mark there is no output. Every prompt of the user clears `refused` and
 `halted`: the next Stop is a first pass. No prompt is refused: this hook never exits 2.
 """
+import json
 import os
 import re
 import sys
@@ -20,7 +23,8 @@ import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from docket_lib import command_line as prompt_command
 from docket_lib import (RUN_MODES, Paths, load_state, log_event, logged_series, mark_run, marked, read_input,
-                        run_line, save_state, say, series_line, strip_harness_blocks, take_handoff, work_dir_line)
+                        run_line, save_state, say, series_line, settle_ladder, strip_harness_blocks, take_handoff,
+                        work_dir_line)
 
 COMMAND = re.compile(r"^/(?P<namespace>docket:)?(?P<name>[a-z]+)\b(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 COMMANDS = ("concept", "spec", "implement", "init", "stop", "status", "register", "precheck")
@@ -52,6 +56,9 @@ def main():
         return 0
 
     lines = [work_dir_line(paths)] if name else []
+    settled = settle_ladder(paths, session_id, state) if name else ""
+    if settled:
+        lines.append(settled)
     if name == "implement":
         lines.append(mark_run(paths, session_id, rest, state)[1])
     else:
@@ -67,7 +74,10 @@ def main():
             lines += [series_line(paths, series, live=series["session"] == mine)
                       for series in logged_series(paths)[-3:]
                       if series["session"] == mine or "interrupted" in series["status"].values()]
-    if lines:
+    if settled:
+        print(json.dumps({"systemMessage": settled, "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit", "additionalContext": "\n".join(lines)}}))
+    elif lines:
         print("\n".join(lines))
     return 0
 

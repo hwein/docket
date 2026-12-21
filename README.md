@@ -71,10 +71,15 @@ Optional: the output style `docket:docket` (result first, at most one question),
 
 ## Models
 
-The model of your session orchestrates and reviews. `model_ladder` in `DOCKET.md` names the implementer's per round by
-family, so a new generation arrives with Claude Code. By default Sonnet starts at `medium` effort (Opus where the work
-is complex), Opus takes over at `high` when a check fails, and your session's model has the last round at `xhigh`.
-Start a run at `/effort high`: the level the command sets holds only until its first turn ends.
+The model of your session orchestrates and reviews. Sonnet implements first at `medium` effort (Opus where the work is
+complex), Opus takes over at `high` when a check fails, and your session's model has the last round at `xhigh`. docket
+names families, not versions, so a new generation arrives with Claude Code. Start a run at `/effort high`: the level
+the command sets holds only until its first turn ends.
+
+This ladder is part of docket and moves with its updates. `DOCKET.md` holds only what your project decided:
+`complex_themes`, the themes that start on Opus, and a row `model_ladder` where you want other models
+(`implementer round 1: opus`). Up to 0.6.19 the whole ladder was copied there; the next docket command replaces such a
+copy, keeps your themes and says so in one line.
 
 ## What you can rely on
 
