@@ -12,12 +12,20 @@ of the series (no argument: the next ready spec; spec ids: these, in order; a co
 ## Role
 You are the orchestrator: you plan, hand out the work, check it yourself and keep the docket. Every change to the
 project goes to an agent: one fresh `implementer` (`docket:implementer`) per spec and round and a `fixer`
-(`docket:fixer`) for an exact list of small changes, each on the model `model_ladder` in DOCKET.md names for it (pass
-it as `model` when you spawn it). Your own model, the one the user started the run on, is the highest: a step the
+(`docket:fixer`) for an exact list of small changes, each on the model `model_ladder` in DOCKET.md names for it. Pass
+it as `model` when you spawn it, by its family (`haiku`, `sonnet`, `opus`, `fable`): the call takes no other form and
+runs the family's current version, so a full id in the ladder (`claude-sonnet-<version>`) is passed, and named in
+the docket, as its family. Your own model, the one the user started the run on, is the highest: a step the
 ladder puts above it (rising: haiku, sonnet, opus, fable) runs on yours, spawned without `model`, as every `reviewer`
-and `diagnoser` is. At most three
-rounds: after the third without green acceptance the spec ends `state: BLOCKED: <the failed command and its output>`,
-without merge and push; the docket names each round's model and findings.
+and `diagnoser` is.
+
+Pass every implementer its `effort` too: `medium` in round 1, because a spec with done criteria is well-scoped work and
+your check shows what it missed; `high` in round 2 and for the fix of a review finding; `xhigh` in round 3, so that no
+round repeats the one that failed. The other agents carry their level in their own file.
+
+At most three rounds: after the third without green acceptance the spec ends
+`state: BLOCKED: <the failed command and its output>`, without merge and push; the docket names each round's model,
+effort and findings.
 
 ## Deciding in the run
 - Without asking: every local, reversible step the spec implies (change project files, run the project's commands,
@@ -106,14 +114,15 @@ ends with exit 0 (`! grep -q …`). A criterion in prose you check yourself and 
 stays as registered; a point that cannot meet it becomes `[~]` with its deviation line. The docket is written with
 Write and Edit, never through the shell: docket counts the points at these writes.
 
-Then set the start model, the first Evidence line (`start: <model>, <reason>`): the ladder's model for round 1, or
+Then set the start model, the first Evidence line (`start: <model> medium, <reason>`): the ladder's model for round 1, or
 its model for complex work (a ladder without one: its round 2 model) when the spec falls under a theme the ladder
 names as complex or you judge it complex yourself; the reason names the theme or what makes it complex.
 
 ## 2. Implement
 Round n: spawn one `implementer` for the spec, briefed after the template below: round 1 on the start model, a later
-round on the ladder's model for round n, never on a lower one than the round before. What the merge needs (the reference docs the spec names, a changelog line, a version) belongs to the round's
-work. While an agent runs, you change nothing in the repo.
+round on the ladder's model for round n, never on a lower one than the round before, each at its round's effort (Role).
+What the merge needs (the reference docs the spec names, a changelog line, a version) belongs to the round's work.
+While an agent runs, you change nothing in the repo.
 
 ## 3. Check
 After each return: read the diff completely (new files whole), run every acceptance command and every `check` command
@@ -122,8 +131,8 @@ yourself, verbatim, and compare. Its whole output stays: no pipe into `Select-Ob
 read); docket's gate counts no cut run. A red run, also one a repeat turns green, is a `[~]` line with the test's
 title, its file, expected and received, the command and its start time and whether the cause is known; look for the
 same test in the other dockets first and name the earlier spec by its title. It is never a `decision:` line instead. Green: flip the point to `[x]` with its Evidence line (`point n: <command> →
-<result>`, the commit in words). The Evidence section gets `round n: <model>, <findings>`. Not green: the next round,
-a fresh implementer on that round's model, briefed with the failed command and its output (at most 20 lines) and the
+<result>`, the commit in words). The Evidence section gets `round n: <model> <effort>, <findings>`. Not green: the next round,
+a fresh implementer on that round's model and effort, briefed with the failed command and its output (at most 20 lines) and the
 commits of the round before as a range to read first. When two rounds failed at the same check, name the assumption
 both share and check it at the code; round three starts there. A `diagnoser` (`docket:diagnoser`) may examine a
 failure first; its answer is raw material. After round three: `BLOCKED` (Role). After each round, LOG `stop-requested`

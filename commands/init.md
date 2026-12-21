@@ -84,7 +84,9 @@ diff changes files the project owns.
    Question 12 becomes `user_language`: the language of every message to the user in every mode; docket writes its
    own lines (the state lines, the gate) in it.
    `model_ladder` is one card with its default first: fixer haiku; implementer round 1 sonnet, round 2 opus, round 3
-   the orchestrator's model (the one the user starts a run on; no agent runs above it). The themes that need opus
+   the orchestrator's model (the one the user starts a run on; no agent runs above it). A step names the family, not a
+   version: a run can only pass the family and gets its current version, so a full id in an existing ladder
+   (`claude-sonnet-<version>`) is a finding on every re-run, with the family as the recommendation. The themes that need opus
    from round 1 are a finding where the project names them (with its source), otherwise a card of their own with
    "none" first. The answer is the row as the template writes it.
    The plugin ships the output style `docket:docket` (result first, one question with a recommendation, titles

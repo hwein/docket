@@ -69,6 +69,13 @@ Optional: the output style `docket:docket` (result first, at most one question),
 | `/docket:status` | One line: mode, spec, open points, last LOG line. |
 | `/docket:stop` | Ends a run at the next checkpoint. |
 
+## Models
+
+The model of your session orchestrates and reviews. `model_ladder` in `DOCKET.md` names the implementer's per round by
+family, so a new generation arrives with Claude Code. By default Sonnet starts at `medium` effort (Opus where the work
+is complex), Opus takes over at `high` when a check fails, and your session's model has the last round at `xhigh`.
+Start a run at `/effort high`: the level the command sets holds only until its first turn ends.
+
 ## What you can rely on
 
 - Delivered means: no point open, and the project's check and every acceptance command ran after the last agent
